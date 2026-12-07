@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kharkiv 1562: electricity notices",
+        "description": "Track public outage notices for a specific street and house. Values are pre-filled from the example request.",
+        "data": {
+          "street_id": "Street ID (streetid)",
+          "house_id": "Building ID (skyscraperid)",
+          "street": "Street name (exact site value)",
+          "house": "House number"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This address is already configured"
+    }
+  }
+}

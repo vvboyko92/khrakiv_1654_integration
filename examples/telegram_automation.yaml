@@ -1,0 +1,40 @@
+alias: Kharkiv 1562 — зміни відключень
+description: Нові, змінені або зняті оголошення про електропостачання
+triggers:
+  - trigger: event
+    event_type: kharkiv_1562_data_changed
+    event_data:
+      house_id: "YOUR_HOUSE_ID"
+conditions: []
+actions:
+  - action: telegram_bot.send_message
+    data:
+      config_entry_id: YOUR_TELEGRAM_CONFIG_ENTRY_ID
+      chat_id:
+        - "YOUR_TELEGRAM_CHAT_ID"
+      parse_mode: html
+      message: >-
+        <b>⚡ ОНОВЛЕННЯ ОГОЛОШЕНЬ 1562</b>
+
+        🏠 Харків | ВАША АДРЕСА
+        🕒 {{ now().strftime('%d.%m.%Y %H:%M') }}
+
+        {% set events = trigger.event.data.get('events', []) %}
+        {% set active_count = trigger.event.data.get('active_count', 0) %}
+        {% set upcoming_count = trigger.event.data.get('upcoming_count', 0) %}
+        🔴 Актуальних: {{ active_count }}
+        🟠 Майбутніх: {{ upcoming_count }}
+
+        {% if events %}
+        {% for e in events[:8] %}
+        • <b>{{ 'Аварійне' if e.kind == 'emergency' else 'Планове' if e.kind == 'planned' else 'Інше' }}</b>
+        {{ as_timestamp(e.start) | timestamp_custom('%d.%m %H:%M') }} — {{ as_timestamp(e.end) | timestamp_custom('%d.%m %H:%M') }}{{ ' (орієнтовно)' if e.end_is_estimated else '' }}
+        {{ e.title | replace('&', '&amp;') | replace('<', '&lt;') | replace('>', '&gt;') }}
+        {% endfor %}
+        {% else %}
+        ✅ Немає чинних або майбутніх оголошень про відключення.
+        {% endif %}
+
+        <i>ℹ️ Оголошення 1562 не підтверджують фактичну наявність світла.</i>
+mode: queued
+max: 5

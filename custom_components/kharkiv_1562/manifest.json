@@ -1,0 +1,11 @@
+{
+  "domain": "kharkiv_1562",
+  "name": "Kharkiv 1562 — електропостачання",
+  "version": "0.1.1",
+  "config_flow": true,
+  "documentation": "https://1562.kharkivrada.gov.ua/perelik-vsi/",
+  "requirements": [],
+  "dependencies": [],
+  "codeowners": [],
+  "iot_class": "cloud_polling"
+}

@@ -1,5 +1,4 @@
 {
   "name": "Kharkiv 1562",
-  "country": "UA",
-  "homeassistant": "2026.11.0"
+  "render_readme": true
 }

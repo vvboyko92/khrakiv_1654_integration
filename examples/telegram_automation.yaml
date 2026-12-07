@@ -1,10 +1,12 @@
-alias: Kharkiv 1562 — зміни відключень
-description: Нові, змінені або зняті оголошення про електропостачання
+alias: Харків 1562 — сповіщення про відключення
+id: kharkiv_1562_neskorenykh_48_telegram
+description: Нове оголошення, початок, зміни, завершення за часом або зняття оголошення
 triggers:
   - trigger: event
-    event_type: kharkiv_1562_data_changed
+    event_type: kharkiv_1562_notices_changed
     event_data:
-      house_id: "YOUR_HOUSE_ID"
+      street_id: "STREET_ID"
+      house_id: "HOUSE_ID"
 conditions: []
 actions:
   - action: telegram_bot.send_message
@@ -13,28 +15,48 @@ actions:
       chat_id:
         - "YOUR_TELEGRAM_CHAT_ID"
       parse_mode: html
-      message: >-
-        <b>⚡ ОНОВЛЕННЯ ОГОЛОШЕНЬ 1562</b>
+      message: |-
+        {% set real_event = trigger is defined and trigger.platform == 'event' and trigger.event is defined %}
+        {% if not real_event %}
+        <b>🧪 ТЕСТ ХАРКІВ 1562</b>
 
         🏠 Харків | ВАША АДРЕСА
+        ✅ Telegram-автоматизація працює.
+        <i>Це перевірка надсилання, а не повідомлення про відключення.</i>
+        {% else %}
+        {% set data = trigger.event.data %}
+        {% set labels = {
+          'announced': ('🟠', 'НОВЕ ОГОЛОШЕННЯ'),
+          'started': ('🔴', 'ПОЧАТОК ІНТЕРВАЛУ ВІДКЛЮЧЕННЯ'),
+          'updated': ('📝', 'ЗМІНЕНО ОГОЛОШЕННЯ'),
+          'finished': ('🟢', 'ЗАВЕРШЕННЯ ЗА ЧАСОМ ОГОЛОШЕННЯ'),
+          'removed': ('⚪', 'ОГОЛОШЕННЯ ЗНИКЛО З ПЕРЕЛІКУ')
+        } %}
+        <b>⚡ ОНОВЛЕННЯ ХАРКІВ 1562</b>
+        🏠 <b>Харків | ВАША АДРЕСА</b>
         🕒 {{ now().strftime('%d.%m.%Y %H:%M') }}
 
-        {% set events = trigger.event.data.get('events', []) %}
-        {% set active_count = trigger.event.data.get('active_count', 0) %}
-        {% set upcoming_count = trigger.event.data.get('upcoming_count', 0) %}
-        🔴 Актуальних: {{ active_count }}
-        🟠 Майбутніх: {{ upcoming_count }}
-
-        {% if events %}
-        {% for e in events[:8] %}
-        • <b>{{ 'Аварійне' if e.kind == 'emergency' else 'Планове' if e.kind == 'planned' else 'Інше' }}</b>
-        {{ as_timestamp(e.start) | timestamp_custom('%d.%m %H:%M') }} — {{ as_timestamp(e.end) | timestamp_custom('%d.%m %H:%M') }}{{ ' (орієнтовно)' if e.end_is_estimated else '' }}
-        {{ e.title | replace('&', '&amp;') | replace('<', '&lt;') | replace('>', '&gt;') }}
-        {% endfor %}
-        {% else %}
-        ✅ Немає чинних або майбутніх оголошень про відключення.
+        {% for change in data.get('changes', []) %}
+        {% set n = change.get('notice', {}) %}
+        {% set label = labels.get(change.get('type'), ('ℹ️', 'ОНОВЛЕННЯ')) %}
+        {{ label[0] }} <b>{{ label[1] }}</b>
+        {{ n.get('title', 'Оголошення') | e }}
+        📆 Початок: {{ as_timestamp(n.get('start'), 0) | timestamp_custom('%d.%m %H:%M') }}
+        ⏰ {{ 'Орієнтовне завершення' if n.get('end_is_estimated') else 'Завершення' }}: {{ as_timestamp(n.get('end'), 0) | timestamp_custom('%d.%m %H:%M') }}
+        {% if change.get('type') == 'updated' and change.get('old_end') and change.get('old_end') != n.get('end') %}
+        ⏪ Було до: {{ as_timestamp(change.get('old_end'), 0) | timestamp_custom('%d.%m %H:%M') }}
+        {% endif %}
+        {% if change.get('type') == 'finished' %}
+        <i>Час закінчився за оголошенням; наявність електрики не перевірена.</i>
+        {% elif change.get('type') == 'removed' %}
+        <i>Оголошення прибрано або воно більше не повертається сайтом. Це не підтверджує відновлення живлення.</i>
         {% endif %}
 
-        <i>ℹ️ Оголошення 1562 не підтверджують фактичну наявність світла.</i>
+        {% endfor %}
+        🔴 Поточних оголошень: {{ data.get('active_count', 0) }}
+        🟠 Майбутніх: {{ data.get('upcoming_count', 0) }}
+        🔗 <a href="https://1562.kharkivrada.gov.ua/perelik-vsi/">Перевірити 1562</a>
+        <i>ℹ️ Оголошення не є датчиком фактичної наявності світла.</i>
+        {% endif %}
 mode: queued
-max: 5
+max: 10

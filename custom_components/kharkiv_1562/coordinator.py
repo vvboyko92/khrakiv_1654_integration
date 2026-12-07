@@ -1,4 +1,4 @@
-"""Fetch and aggregate Kharkiv 1562 notices."""
+"""Fetch and aggregate Kharkiv 1562 notices and fire notice transitions."""
 from __future__ import annotations
 
 from datetime import timedelta, datetime
@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .changes import ChangeTracker
 from .const import (
     API_URL, PAGE_URL, DOMAIN, UPDATE_INTERVAL,
     ORGANIZATIONS, SERVICE_GROUPS, INFORM_TYPES, DISTRIBUTION_POINTS,
@@ -54,7 +55,7 @@ def _build_form_data(config: dict) -> tuple[bytes, str]:
     parts = []
     for name, val in multipart:
         parts.extend([
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n".encode(),
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
             val.encode("utf-8"),
             b"\r\n",
         ])
@@ -73,14 +74,13 @@ class KharkivCoordinator(DataUpdateCoordinator[dict]):
         self.entry = entry
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35))
         self._initialized_cookie = False
+        self._tracker = ChangeTracker()
 
     async def async_close(self) -> None:
         await self.session.close()
 
     async def _async_update_data(self) -> dict:
         try:
-            # Obtain a fresh anonymous website session, instead of embedding
-            # someone else's browser NOID cookie.
             if not self._initialized_cookie:
                 async with self.session.get(PAGE_URL) as response:
                     response.raise_for_status()
@@ -108,7 +108,7 @@ class KharkivCoordinator(DataUpdateCoordinator[dict]):
                 self.entry.data[CONF_HOUSE],
                 self.hass.config.time_zone,
             )
-            # A blocked request, login page or API change must not mean "no outage".
+            # Do not interpret network errors or unexpected HTML as "no outage".
             if not card_count and not any(x in content.lower() for x in (
                 "loadedid", "не знайдено", "нічого не знайдено", "немає оголошень"
             )):
@@ -136,13 +136,28 @@ class KharkivCoordinator(DataUpdateCoordinator[dict]):
                 "checked_at": now.isoformat(),
             }
 
-            # Fire only after a successful *previous* poll, never on first load.
-            if self.data is not None and self.data.get("revision") != fingerprint:
+            old_data = self.data
+            changes = self._tracker.update(notices, now)
+            address = f"{self.entry.data[CONF_STREET]}, {self.entry.data[CONF_HOUSE]}"
+            base = {
+                "config_entry_id": self.entry.entry_id,
+                "street_id": self.entry.data[CONF_STREET_ID],
+                "house_id": self.entry.data[CONF_HOUSE_ID],
+                "address": address,
+            }
+            # One batch per poll: 5 announcements changed -> one Telegram message.
+            if changes:
+                self.hass.bus.async_fire("kharkiv_1562_notices_changed", {
+                    **base,
+                    "changes": changes,
+                    "active_count": len(active),
+                    "upcoming_count": len(upcoming),
+                    "checked_at": now.isoformat(),
+                })
+            # Keep legacy event for automations built for 0.1.x.
+            if old_data is not None and old_data.get("revision") != fingerprint:
                 self.hass.bus.async_fire("kharkiv_1562_data_changed", {
-                    "config_entry_id": self.entry.entry_id,
-                    "street_id": self.entry.data[CONF_STREET_ID],
-                    "house_id": self.entry.data[CONF_HOUSE_ID],
-                    "address": f"{self.entry.data[CONF_STREET]}, {self.entry.data[CONF_HOUSE]}",
+                    **base,
                     **snapshot,
                 })
             return snapshot

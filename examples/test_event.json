@@ -1,0 +1,22 @@
+{
+  "street_id": "STREET_ID",
+  "house_id": "HOUSE_ID",
+  "address": "ВАША АДРЕСА",
+  "changes": [
+    {
+      "type": "started",
+      "notice": {
+        "id": "test-1",
+        "title": "Тестове оголошення (НЕ РЕАЛЬНЕ ВІДКЛЮЧЕННЯ)",
+        "kind": "emergency",
+        "start": "2026-12-07T17:00:00+02:00",
+        "end": "2026-12-07T19:00:00+02:00",
+        "end_is_estimated": true
+      },
+      "old_start": null,
+      "old_end": null
+    }
+  ],
+  "active_count": 1,
+  "upcoming_count": 0
+}
